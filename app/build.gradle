@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.davidge.incometax'
+  compileSdk 34
+  defaultConfig { applicationId 'com.davidge.incometax'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+  signingConfigs { debug { storeFile file('key.p12'); storeType 'pkcs12'; storePassword 'android'; keyAlias 'key'; keyPassword 'android' } }
+}

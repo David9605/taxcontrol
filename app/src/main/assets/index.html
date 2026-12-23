@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;font-family:sans-serif}body{background:#eef4fd;color:#0b1540;padding-bottom:80px}
+header{background:linear-gradient(120deg,#0036b0,#0a7bff);color:#fff;padding:20px;border-radius:0 0 50% 50%/0 0 24px 24px}header b{font-size:24px;font-style:italic}
+main{padding:14px}.c{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 3px 12px #0047d61a}
+.blue{background:linear-gradient(120deg,#0039bd,#0877ff);color:#fff}.big{font-size:32px;font-weight:700}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}small{opacity:.7}h3{font-size:17px;margin-bottom:10px}
+.r{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e5ecf8}.in{color:#009b45}.out{color:#e3202f}
+button{background:#0050e6;color:#fff;border:0;border-radius:24px;padding:13px;width:100%;font-size:15px;font-weight:700;margin-bottom:10px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #dde6f5}
+nav button{background:none;color:#48557a;border-radius:0;margin:0;font-size:12px;padding:16px 0}nav .on{color:#0050e6;border-bottom:3px solid #0050e6}
+.bars{display:flex;align-items:flex-end;height:130px;gap:10px}.bars div{flex:1;display:flex;align-items:flex-end;gap:2px;height:100%}.bars i{flex:1;background:#0050e6;border-radius:4px 4px 0 0}.bars i+i{background:#6bb8ff}
+.p{height:9px;background:#e1e9f8;border-radius:9px;margin:6px 0}.p i{display:block;height:100%;background:#0050e6;border-radius:9px}
+dialog{width:92%;margin:auto;border:0;border-radius:18px;padding:18px}label{display:block;font-size:13px;margin-bottom:10px}
+input,select{display:block;width:100%;padding:11px;margin-top:4px;border:1px solid #c5d3ee;border-radius:10px;font-size:16px;background:#fff}
+input[type=checkbox]{display:inline;width:20px;height:20px;vertical-align:middle;margin-right:8px}
+</style>
+<header><b>IncomeTax Pro</b><div>Controla tus ingresos, calcula tus impuestos</div></header><main></main><nav></nav><dialog></dialog>
+<script>
+const $=s=>document.querySelector(s),KEY='itp';
+let D={tx:[],goals:[],rem:[],rate:15},tab=0;
+try{D={...D,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(D));window.Android&&Android.sync(JSON.stringify(D.rem));draw()};
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>new Date().toLocaleDateString('en-CA');
+const sum=(a,t)=>a.filter(x=>x.t==t).reduce((s,x)=>s+x.a,0);
+const base=a=>a.reduce((s,x)=>s+(x.tax?(x.t=='i'?x.a:x.t=='e'?-x.a:0):0),0);
+const taxOf=a=>[...new Set(a.map(x=>x.d.slice(0,4)))].reduce((s,y)=>s+Math.max(0,base(a.filter(x=>x.d.startsWith(y))))*D.rate/100,0);
+function totals(){const i=sum(D.tx,'i'),e=sum(D.tx,'e'),p=sum(D.tx,'p'),tax=taxOf(D.tx),res=Math.max(0,tax-p),bal=i-e-p;return{i,e,p,tax,res,bal,mine:bal-res}}
+
+function form(title,f,obj,ok,del){const d=$('dialog');
+d.innerHTML=`<form method="dialog"><h3>${title}</h3>${f.map(([k,l,t,o])=>{const v=obj[k]??'';
+if(t=='check')return`<label><input type="checkbox" name="${k}" ${v?'checked':''}>${l}</label>`;
+if(o)return`<label>${l}<select name="${k}">${o.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('')}</select></label>`;
+return`<label>${l}<input name="${k}" type="${t}" step="0.01" min="0" value="${esc(v)}" ${k=='c'||k=='title'||k=='name'||t!='text'?'required':''}></label>`}).join('')}
+<button>Guardar</button>${del?'<button type="button" id="del" style="background:#e3202f">Eliminar</button>':''}<button type="button" id="no" style="background:#8792b0">Cancelar</button></form>`;
+d.querySelector('form').onsubmit=ev=>{const v={};f.forEach(([k,,t])=>{const el=ev.target.elements[k];v[k]=t=='check'?el.checked:t=='number'?+el.value:el.value});ok(v)};
+$('#no').onclick=()=>d.close();if(del)$('#del').onclick=()=>{if(confirm('¿Eliminar?')){d.close();del()}};d.showModal()}
+
+function put(list,old,v){if(old)Object.assign(old,v);else D[list].push({id:Date.now()%2e9,...v});save()}
+const drop=(list,o)=>()=>{D[list]=D[list].filter(x=>x!==o);save()};
+function tx(t,id){const o=D.tx.find(x=>x.id==id);t=o?o.t:t;
+const f=[['a','Monto ($)','number'],['c',t=='e'?'Categoría del gasto':'Concepto','text'],['d','Fecha','date']];
+if(t!='p')f.push(['tax',t=='i'?'Este ingreso paga impuestos':'Este gasto reduce los impuestos (deducible)','check']);
+form({i:'Ingreso',e:'Gasto',p:'Pago de impuestos'}[t],f,o||{d:today(),tax:t=='i',c:t=='p'?'Pago de taxes':''},v=>put('tx',o,{...v,t}),o&&drop('tx',o))}
+function goal(id){const o=D.goals.find(x=>x.id==id);form('Meta',[['name','Nombre','text'],['type','Tipo','',[['a','Ahorro (yo abono)'],['m','Ingresos de este mes']]],['target','Cantidad objetivo ($)','number'],['saved','Ya ahorrado ($)','number'],['date','Fecha límite','date']],o||{type:'a',saved:0,date:today()},v=>put('goals',o,v),o&&drop('goals',o))}
+function rem(id){const o=D.rem.find(x=>x.id==id),w=new Date(o?o.when:Date.now()+36e5);
+form('Recordatorio',[['title','¿Qué te recuerdo?','text'],['day','Fecha','date'],['time','Hora','time'],['rep','Repetir','',[[0,'Una vez'],[1,'Cada día'],[2,'Cada semana'],[3,'Cada mes'],[4,'Cada año']]]],{...o,day:w.toLocaleDateString('en-CA'),time:w.toTimeString().slice(0,5)},v=>put('rem',o,{title:v.title,rep:+v.rep,when:new Date(v.day+'T'+v.time).getTime()}),o&&drop('rem',o))}
+function rate(){form('Porcentaje de impuestos',[['rate','% a apartar','number']],D,v=>{D.rate=v.rate;save()})}
+
+const rows=a=>a.length?a.map(x=>`<div class="r" onclick="tx('${x.t}',${x.id})"><div>${esc(x.c)}<br><small>${x.d}${x.tax?' · afecta taxes':''}</small></div><b class="${x.t=='i'?'in':'out'}">${x.t=='i'?'+':'-'}${money(x.a)}</b></div>`).join(''):'<small>Aún no hay movimientos. Registra el primero.</small>';
+const sorted=()=>[...D.tx].sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
+const line=(a,b)=>`<div class="r"><span>${a}</span><b>${b}</b></div>`;
+function chart(){const m=[...Array(6)].map((_,k)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+k);const a=D.tx.filter(x=>x.d.startsWith(d.toLocaleDateString('en-CA').slice(0,7)));return[d.toLocaleDateString('es',{month:'short'}),sum(a,'i'),sum(a,'e')]}),max=Math.max(1,...m.flatMap(x=>[x[1],x[2]]));
+return`<div class="c"><h3>Resumen mensual</h3><small>Azul oscuro: ingresos. Azul claro: gastos.</small><div class="bars">${m.map(x=>`<div><i style="height:${x[1]/max*100}%"></i><i style="height:${x[2]/max*100}%"></i></div>`).join('')}</div><div class="bars" style="height:auto">${m.map(x=>`<div>${x[0]}</div>`).join('')}</div></div>`}
+
+const pages=[()=>{const T=totals(),h=D.tx.filter(x=>x.d==today()),y=today().slice(0,4),year=D.tx.filter(x=>x.d.startsWith(y)),before=year.filter(x=>x.d<today());
+return`<div class="c blue">Dejar en la cuenta para taxes (${D.rate}%)<div class="big">${money(T.res)}</div><div class="g"><div><small>Tuyo, libre para usar</small><br><b>${money(T.mine)}</b></div><div><small>Saldo en cuenta</small><br><b>${money(T.bal)}</b></div><div><small>Ingresos totales</small><br><b>${money(T.i)}</b></div><div><small>Gastos totales</small><br><b>${money(T.e)}</b></div></div></div>
+<div class="c"><h3>Hoy</h3>${line('Ingresos',money(sum(h,'i')))}${line('Gastos',money(sum(h,'e')))}${line('Cambio en taxes',money(taxOf(year.filter(x=>x.d<=today()))-taxOf(before)))}</div>
+<button onclick="tx('i')">+ Registrar ingreso</button><button onclick="tx('e')">+ Registrar gasto</button>${chart()}<div class="c"><h3>Movimientos recientes</h3>${rows(sorted().slice(0,5))}</div>`},
+()=>{const y=today().slice(0,4),a=D.tx.filter(x=>x.d.startsWith(y)),cat={};a.filter(x=>x.t=='e').forEach(x=>cat[x.c]=(cat[x.c]||0)+x.a);const max=Math.max(1,...Object.values(cat)),days=Math.ceil((Date.now()-new Date(y,0,1))/864e5);
+return`<div class="c"><h3>Estadísticas ${y}</h3>${line('Ingresos',money(sum(a,'i')))}${line('Gastos',money(sum(a,'e')))}${line('Impuesto estimado',money(taxOf(a)))}${line('Taxes pagados',money(sum(a,'p')))}${line('Promedio de ingreso diario',money(sum(a,'i')/days))}</div>${chart()}
+<div class="c"><h3>Gastos por categoría</h3>${Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)} <b>${money(v)}</b><div class="p"><i style="width:${v/max*100}%"></i></div>`).join('')||'<small>Sin gastos este año.</small>'}</div>
+<div class="c"><h3>Todos los movimientos</h3>${rows(sorted())}</div>`},
+()=>`<button onclick="goal()">+ Nueva meta</button>${D.goals.map(g=>{const s=g.type=='m'?sum(D.tx.filter(x=>x.d.startsWith(today().slice(0,7))),'i'):g.saved,left=Math.max(0,g.target-s),n=Math.max(1,Math.ceil((new Date(g.date+'T23:59')-Date.now())/864e5)),pc=Math.min(100,s/(g.target||1)*100);
+return`<div class="c" onclick="goal(${g.id})"><h3>${esc(g.name)}</h3>${money(s)} de ${money(g.target)} (${pc.toFixed(0)}%)<div class="p"><i style="width:${pc}%"></i></div><small>${left?'Faltan '+money(left)+', unos '+money(left/n)+' por día hasta '+g.date:'Meta cumplida'}</small></div>`}).join('')}`,
+()=>`<div class="c"><h3>Base de datos</h3><button onclick="Android.save('incometax-'+today()+'.json',JSON.stringify(D))">Exportar copia</button><button onclick="Android.load()">Importar copia</button><button onclick="csv()">Exportar a Excel (CSV)</button></div>`,
+()=>`<div class="c"><h3>Ajustes</h3><button onclick="rate()">Impuestos: ${D.rate}%</button><button onclick="tx('p')">Registrar pago de taxes</button></div><div class="c"><h3>Recordatorios</h3><button onclick="rem()">+ Nuevo recordatorio</button>${D.rem.map(r=>`<div class="r" onclick="rem(${r.id})"><span>${esc(r.title)}</span><small>${new Date(r.when).toLocaleString('es')}<br>${['Una vez','Diario','Semanal','Mensual','Anual'][r.rep]}</small></div>`).join('')}</div>`];
+function csv(){Android.save('movimientos.csv','\ufefftipo,fecha,concepto,monto,afecta_taxes\n'+sorted().map(x=>[{i:'ingreso',e:'gasto',p:'pago taxes'}[x.t],x.d,'"'+x.c.replace(/"/g,'""').replace(/^[=+\-@]/,"'$&")+'"',x.a,x.tax?'si':'no'].join()).join('\n'))}
+function imp(s){try{const n=JSON.parse(s);if(![n.tx,n.goals,n.rem].every(Array.isArray))throw 0;
+const ok=n.tx.every(x=>Number.isFinite(x.id)&&Number.isFinite(x.a)&&/^\d{4}-\d\d-\d\d$/.test(x.d))&&[...n.goals,...n.rem].every(x=>Number.isFinite(x.id));if(!ok)throw 0;
+if(confirm('Esto reemplaza tus datos actuales. ¿Continuar?')){D={...D,...n,rate:+n.rate||0};save()}}catch(e){alert('Ese archivo no es una copia válida de IncomeTax Pro.')}}
+function draw(){$('main').innerHTML=pages[tab]();$('nav').innerHTML=['Inicio','Reportes','Metas','Documentos','Perfil'].map((n,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw();scrollTo(0,0)">${n}</button>`).join('')}
+save();
+</script></html>
